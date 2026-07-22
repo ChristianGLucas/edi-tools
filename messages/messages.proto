@@ -1,0 +1,129 @@
+// This file defines the data contracts (messages) for your Axiom package.
+// Every node's --input and --output refers to a message defined here.
+//
+// Run `axiom create message <Name>` to scaffold a new message below.
+// Run `axiom generate` to compile these definitions into language bindings in gen/.
+//
+// DOCUMENTATION
+//   Comments written directly above a message or field declaration are extracted
+//   automatically at publish time and shown in the Axiom registry as documentation.
+//   Write your descriptions there — no separate doc files needed.
+//
+//   Leading comment  (no blank line before the declaration) → registry description ✓
+//   Detached comment (blank line before the declaration)    → ignored by registry  ✗
+//
+// This file is yours to edit. Axiom only appends new message blocks — it never
+// overwrites or removes content you have written.
+
+syntax = "proto3";
+
+package christiangeorgelucas.edi_tools;
+
+option csharp_namespace = "Gen";
+
+// One data element's component values, in wire order. A "simple" element
+// (the overwhelmingly common case) has exactly one component; a "composite"
+// element has more than one, joined on the wire by the component separator
+// (":" by EDIFACT/TRADACOMS default, ">" by X12 default).
+message EdiElement {
+  repeated string components = 1;
+}
+
+// One segment: its tag (e.g. "UNH", "ST", "MHD", "LIN", "NM1"), its 1-based
+// position among ALL segments in the document, and its ordered elements
+// (the tag itself is not an element). A segment with no elements at all
+// (rare — some trailer segments carry only the tag) has an empty list.
+message EdiSegment {
+  string tag = 1;
+  int32 index = 2;
+  repeated EdiElement elements = 3;
+}
+
+// The full structural parse (or serialize input) of one EDI interchange:
+// every segment in wire order, plus the exact delimiter characters this
+// document uses. Delimiters are always populated on a Parse* result (read
+// from the document's own UNA service-string advice for EDIFACT, or
+// detected from the fixed-position ISA header for X12; TRADACOMS has no
+// per-document delimiter declaration so its dialect defaults are always
+// used) — they are NEVER hardcoded or guessed independent of the document.
+// When building a document from scratch to feed a Serialize* node, leave
+// delimiter fields empty to use that dialect's standard defaults.
+message EdiDocument {
+  string format = 1; // "EDIFACT" | "X12" | "TRADACOMS"
+  repeated EdiSegment segments = 2;
+  string segment_terminator = 3;
+  string data_element_separator = 4;
+  string component_element_separator = 5;
+  string release_character = 6; // empty string means the dialect has none (X12 default)
+  int32 segment_count = 7;
+  // The character between a segment's tag and its first element. For
+  // EDIFACT and X12 this is always the same character as
+  // data_element_separator; TRADACOMS is the one dialect where it
+  // differs ("=" vs "+") — always read this field rather than assuming
+  // it equals data_element_separator.
+  string segment_name_delimiter = 8;
+}
+
+// Raw EDI interchange text to parse. Capped at 5 MiB / 50,000 segments —
+// larger input returns TOO_LARGE rather than attempting the parse.
+message ParseEdiRequest {
+  string text = 1;
+}
+
+message ParseEdiResult {
+  bool ok = 1;
+  string error_code = 2; // "" on success; else e.g. INVALID_INPUT, TOO_LARGE
+  string error_message = 3;
+  EdiDocument document = 4;
+}
+
+// A structured EdiDocument (typically the output of a Parse* node, or
+// hand-built) to serialize back to EDI wire text.
+message SerializeEdiRequest {
+  EdiDocument document = 1;
+}
+
+message SerializeEdiResult {
+  bool ok = 1;
+  string error_code = 2;
+  string error_message = 3;
+  string text = 4;
+}
+
+message InspectEnvelopeRequest {
+  EdiDocument document = 1;
+}
+
+// Interchange/group/message envelope metadata, read from the parsed
+// document's own header segments (UNB/UNG/UNH for EDIFACT, ISA/GS/ST for
+// X12, STX/BAT/MHD for TRADACOMS) — never inferred or guessed. Fields with
+// no counterpart in a given dialect, or not present in this particular
+// document, are returned empty/zero rather than omitted.
+message EnvelopeInfo {
+  bool ok = 1;
+  string error_code = 2;
+  string error_message = 3;
+  string format = 4;
+  string sender_id = 5;
+  string receiver_id = 6;
+  string control_reference = 7;
+  string date = 8; // exactly as encoded on the wire (format varies by dialect)
+  string time = 9;
+  int32 group_count = 10; // functional-group / batch headers found
+  int32 document_count = 11; // message/transaction-set headers found (UNH/ST/MHD)
+  repeated EdiSegment envelope_segments = 12; // every header/trailer segment found, in wire order
+}
+
+// Filter a parsed document's segments down to those matching a tag.
+message GetSegmentsRequest {
+  EdiDocument document = 1;
+  string tag = 2; // exact, case-sensitive segment tag, e.g. "LIN", "NM1", "MHD"
+}
+
+message GetSegmentsResult {
+  bool ok = 1;
+  string error_code = 2;
+  string error_message = 3;
+  repeated EdiSegment segments = 4;
+  int32 count = 5;
+}

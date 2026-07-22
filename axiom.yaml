@@ -1,0 +1,115 @@
+name: christiangeorgelucas/edi-tools
+version: 0.1.0
+language: csharp
+description: Composable Axiom EDI (Electronic Data Interchange) nodes for UN/EDIFACT, ANSI ASC X12, and TRADACOMS business documents — parse raw interchange text into a structured segment/element/component tree, serialize that tree back to wire format, inspect interchange/group/message envelope metadata (sender, receiver, control numbers, date/time, group and document counts), and query segments by tag. Wraps indice.Edi / EDI.Net (MIT), a ground-up, dependency-free grammar-level reader/writer for all three dialects. Stateless, offline, deterministic; malformed input returns a structured error rather than crashing.
+author: Christian George Lucas
+license: MIT
+nodes:
+    - name: ParseEdifact
+      description: >-
+        Parse UN/EDIFACT interchange text into a structured document: every
+        segment in wire order with its elements/components, plus the exact
+        delimiter set this document uses. Delimiters are read from the
+        document's own UNA service-string advice segment when present
+        (e.g. "UNA:+.? '"), or the EDIFACT defaults (":", "+", ".", "?",
+        "'") when UNA is absent — never guessed independent of the
+        document. Input over 5 MiB or 50,000 segments returns TOO_LARGE;
+        text that does not parse as valid EDIFACT grammar returns
+        INVALID_INPUT with the underlying reader error rather than
+        crashing.
+      input: ParseEdiRequest
+      output: ParseEdiResult
+    - name: ParseX12
+      description: >-
+        Parse ANSI ASC X12 interchange text into a structured document:
+        every segment in wire order with its elements/components, plus the
+        exact delimiter set this document uses. The data-element separator,
+        component-element separator, and segment terminator are read from
+        their fixed byte positions in the document's own ISA header segment
+        (byte 3, byte 104, and byte 105 respectively — the standard X12
+        convention) rather than assumed to be the common "*"/">"/"~"
+        defaults, so files using non-default delimiters still parse
+        correctly. Input under 106 bytes (too short to contain a complete
+        ISA segment), over 5 MiB, or over 50,000 segments returns
+        INVALID_INPUT/TOO_LARGE; text that does not parse as valid X12
+        grammar returns INVALID_INPUT with the underlying reader error
+        rather than crashing.
+      input: ParseEdiRequest
+      output: ParseEdiResult
+    - name: ParseTradacoms
+      description: >-
+        Parse TRADACOMS (UK retail EDI over the ANA/GTDN dialect of
+        EDIFACT-style syntax) interchange text into a structured document:
+        every segment in wire order with its elements/components. TRADACOMS
+        has no per-document delimiter declaration (no UNA/ISA equivalent),
+        so the dialect's standard delimiters are always used ("=" segment
+        name delimiter, ":" component separator, "+" data separator, "?"
+        release character, "'" segment terminator). Input over 5 MiB or
+        50,000 segments returns TOO_LARGE; text that does not parse as
+        valid TRADACOMS grammar returns INVALID_INPUT with the underlying
+        reader error rather than crashing.
+      input: ParseEdiRequest
+      output: ParseEdiResult
+    - name: SerializeEdifact
+      description: >-
+        Build UN/EDIFACT interchange wire text from a structured document
+        (typically the output of ParseEdifact, or hand-built). Always emits
+        a leading UNA service-string advice segment reflecting the
+        document's delimiter fields (or the EDIFACT defaults when a
+        delimiter field is empty), so the emitted text is self-describing
+        and round-trips through ParseEdifact byte-for-byte on delimiter
+        choice. A document with zero segments, or a format field other
+        than "EDIFACT", returns INVALID_ARGUMENT.
+      input: SerializeEdiRequest
+      output: SerializeEdiResult
+    - name: SerializeX12
+      description: >-
+        Build ANSI ASC X12 interchange wire text from a structured document
+        (typically the output of ParseX12, or hand-built), using the
+        document's delimiter fields (or the "*"/">"/"~" X12 defaults when a
+        delimiter field is empty) as the actual separator characters
+        written. The caller is responsible for the ISA segment's own data
+        (ISA16 etc.) agreeing with these delimiters, exactly as a real X12
+        producer must — this is an inherent property of the X12 envelope,
+        not a limitation of this node. A document with zero segments, or a
+        format field other than "X12", returns INVALID_ARGUMENT.
+      input: SerializeEdiRequest
+      output: SerializeEdiResult
+    - name: SerializeTradacoms
+      description: >-
+        Build TRADACOMS interchange wire text from a structured document
+        (typically the output of ParseTradacoms, or hand-built), using the
+        document's delimiter fields (or the TRADACOMS dialect defaults when
+        a delimiter field is empty). A document with zero segments, or a
+        format field other than "TRADACOMS", returns INVALID_ARGUMENT.
+      input: SerializeEdiRequest
+      output: SerializeEdiResult
+    - name: InspectEnvelope
+      description: >-
+        Extract interchange/group/message envelope metadata from an
+        already-parsed EdiDocument (the output of ParseEdifact/ParseX12/
+        ParseTradacoms) by reading its own header/trailer segments —
+        UNB/UNG/UNH for EDIFACT, ISA/GS/ST for X12, STX/BAT/MHD for
+        TRADACOMS — never inferred or guessed. Returns sender/receiver
+        identifiers, the interchange control reference, date/time exactly
+        as encoded on the wire, how many functional groups/batches and how
+        many messages/transaction sets the interchange contains, and the
+        raw header/trailer segments themselves for full detail. Fields
+        with no counterpart in the document's dialect are returned empty/
+        zero rather than omitted. A document with an unrecognized format
+        field, or no interchange header segment at all, returns
+        INVALID_ARGUMENT.
+      input: InspectEnvelopeRequest
+      output: EnvelopeInfo
+    - name: GetSegments
+      description: >-
+        Filter an already-parsed EdiDocument's segments down to those
+        whose tag exactly matches (case-sensitive), in original wire
+        order — e.g. every "LIN" line-item segment in an ORDERS message,
+        or every "NM1" name segment in an X12 837. Returns an empty list
+        (ok=true, count=0), not an error, when no segment matches.
+      input: GetSegmentsRequest
+      output: GetSegmentsResult
+build:
+    nuget_deps:
+        - indice.Edi:1.12.0
