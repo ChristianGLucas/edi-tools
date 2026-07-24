@@ -1,5 +1,5 @@
 name: christiangeorgelucas/edi-tools
-version: 0.1.0
+version: 0.1.1
 language: csharp
 description: Composable Axiom EDI (Electronic Data Interchange) nodes for UN/EDIFACT, ANSI ASC X12, and TRADACOMS business documents — parse raw interchange text into a structured segment/element/component tree, serialize that tree back to wire format, inspect interchange/group/message envelope metadata (sender, receiver, control numbers, date/time, group and document counts), and query segments by tag. Wraps indice.Edi / EDI.Net (MIT), a ground-up, dependency-free grammar-level reader/writer for all three dialects. Stateless, offline, deterministic; malformed input returns a structured error rather than crashing.
 author: Christian George Lucas

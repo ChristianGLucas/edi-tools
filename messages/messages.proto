@@ -64,15 +64,14 @@ message EdiDocument {
   string segment_name_delimiter = 8;
 }
 
-// Raw EDI interchange text to parse. Capped at 5 MiB / 50,000 segments —
-// larger input returns TOO_LARGE rather than attempting the parse.
+// Raw EDI interchange text to parse.
 message ParseEdiRequest {
   string text = 1;
 }
 
 message ParseEdiResult {
   bool ok = 1;
-  string error_code = 2; // "" on success; else e.g. INVALID_INPUT, TOO_LARGE
+  string error_code = 2; // "" on success; else e.g. INVALID_INPUT
   string error_message = 3;
   EdiDocument document = 4;
 }

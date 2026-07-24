@@ -58,14 +58,4 @@ public class ParseEdifactTest
         Assert.Equal("INVALID_INPUT", result.ErrorCode);
         Assert.NotEmpty(result.ErrorMessage);
     }
-
-    [Fact]
-    public void OversizedInput_ReturnsTooLarge()
-    {
-        IAxiomContext ax = new SharedTestContext();
-        var huge = new string('X', EdiHelper.MaxTextBytes + 1);
-        var result = ParseEdifactNode.ParseEdifact(ax, new ParseEdiRequest { Text = huge });
-        Assert.False(result.Ok);
-        Assert.Equal("TOO_LARGE", result.ErrorCode);
-    }
 }

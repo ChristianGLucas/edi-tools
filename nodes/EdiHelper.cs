@@ -3,8 +3,7 @@
 // This is NOT a node — it is plain shared source under nodes/ that every node
 // handler calls into: converting between the package's proto EdiDocument and
 // indice.Edi's grammar-level EdiReader/EdiWriter token stream, per-dialect
-// delimiter detection, a uniform structured-error convention, and the size
-// guards that bound cost on caller-controlled input.
+// delimiter detection, and a uniform structured-error convention.
 using System;
 using System.Globalization;
 using System.IO;
@@ -20,12 +19,6 @@ internal static class EdiHelper
     public const string ErrEmptyInput = "EMPTY_INPUT";
     public const string ErrInvalidArgument = "INVALID_ARGUMENT";
     public const string ErrInvalidInput = "INVALID_INPUT";
-    public const string ErrTooLarge = "TOO_LARGE";
-
-    // Caller-controlled input is bounded before any allocation/parse work
-    // begins — a document can legitimately be large, but never unbounded.
-    public const int MaxTextBytes = 5 * 1024 * 1024; // 5 MiB
-    public const int MaxSegments = 50_000;
 
     public static readonly string[] KnownFormats = { "EDIFACT", "X12", "TRADACOMS" };
 
@@ -128,9 +121,6 @@ internal static class EdiHelper
         if (string.IsNullOrEmpty(text))
             return Fail(ErrEmptyInput, "text is empty");
 
-        if (Encoding.UTF8.GetByteCount(text) > MaxTextBytes)
-            return Fail(ErrTooLarge, $"text exceeds the {MaxTextBytes}-byte limit");
-
         var grammar = NewGrammar(format);
         if (grammar is null)
             return Fail(ErrInvalidArgument, $"unknown format \"{format}\" — expected one of EDIFACT, X12, TRADACOMS");
@@ -163,8 +153,6 @@ internal static class EdiHelper
                 {
                     case EdiToken.SegmentName:
                         segIndex++;
-                        if (segIndex > MaxSegments)
-                            return Fail(ErrTooLarge, $"document exceeds the {MaxSegments}-segment limit");
                         currentSeg = new EdiSegment { Tag = (string)reader.Value!, Index = segIndex };
                         doc.Segments.Add(currentSeg);
                         currentEl = null;
